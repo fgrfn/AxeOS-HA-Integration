@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import AxeOSApiError
 from .const import DOMAIN
 from .models import AxeOSConfigEntry
 
@@ -157,11 +158,19 @@ class AxeOSMiningSwitch(CoordinatorEntity, SwitchEntity):
         return self.coordinator.last_update_success and self.is_on is not None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        if not await self._api.resume_mining():
+        try:
+            ok = await self._api.resume_mining()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(f"Failed to resume mining: {err}") from err
+        if not ok:
             raise HomeAssistantError("Failed to resume mining")
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        if not await self._api.pause_mining():
+        try:
+            ok = await self._api.pause_mining()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(f"Failed to pause mining: {err}") from err
+        if not ok:
             raise HomeAssistantError("Failed to pause mining")
         await self.coordinator.async_request_refresh()

@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.axeos_ha_integration.api import AxeOSApiError
 from custom_components.axeos_ha_integration.models import AxeOSRuntimeData
 from custom_components.axeos_ha_integration.switch import async_setup_entry
 
@@ -146,6 +147,32 @@ async def test_mining_switch_reports_command_failure(method, api_method, message
     """Failed pause/resume is visible to Home Assistant without refresh."""
     coordinator, api, entry = make_entry({"miningPaused": False})
     getattr(api, api_method).return_value = False
+    async_add_entities = MagicMock()
+    await async_setup_entry(MagicMock(), entry, async_add_entities)
+    mining = next(
+        entity
+        for entity in async_add_entities.call_args.args[0]
+        if entity._key == "mining"
+    )
+
+    with pytest.raises(HomeAssistantError, match=message):
+        await getattr(mining, method)()
+
+    coordinator.async_request_refresh.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "api_method", "message"),
+    [
+        ("async_turn_off", "pause_mining", "Failed to pause mining"),
+        ("async_turn_on", "resume_mining", "Failed to resume mining"),
+    ],
+)
+async def test_mining_switch_wraps_api_error(method, api_method, message):
+    """HTTP/network errors become HomeAssistantError without refresh."""
+    coordinator, api, entry = make_entry({"miningPaused": False})
+    getattr(api, api_method).side_effect = AxeOSApiError("offline")
     async_add_entities = MagicMock()
     await async_setup_entry(MagicMock(), entry, async_add_entities)
     mining = next(
