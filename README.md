@@ -150,6 +150,7 @@ After setup, click **Configure** on the integration to adjust:
 #### Switches
 - Auto Fan Speed, Invert Fan Polarity
 - Flip Screen, Invert Screen, Auto Screen Off
+- **Mining** — pause/resume mining (available with AxeOS v2.14.0+; unavailable on NerdAxe and older firmware)
 
 #### Button
 - **Restart** — reboot the miner
