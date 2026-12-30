@@ -12,6 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import AxeOSApiError
 from .const import DOMAIN
 from .models import AxeOSConfigEntry
 
@@ -28,6 +29,10 @@ SWITCH_TYPES: tuple[AxeOSSwitchEntityDescription, ...] = (
     AxeOSSwitchEntityDescription(key="flipscreen", translation_key="flipscreen", icon="mdi:screen-rotation"),
     AxeOSSwitchEntityDescription(key="invertscreen", translation_key="invertscreen", icon="mdi:invert-colors"),
     AxeOSSwitchEntityDescription(key="autoscreenoff", translation_key="autoscreenoff", icon="mdi:monitor-off"),
+)
+
+MINING_SWITCH_DESCRIPTION = AxeOSSwitchEntityDescription(
+    key="mining", translation_key="mining", icon="mdi:pickaxe"
 )
 
 
@@ -47,6 +52,11 @@ async def async_setup_entry(
         AxeOSSwitchEntity(coordinator, api, entry.entry_id, host_id, description)
         for description in SWITCH_TYPES
     ]
+    entities.append(
+        AxeOSMiningSwitch(
+            coordinator, api, entry.entry_id, host_id, MINING_SWITCH_DESCRIPTION
+        )
+    )
     async_add_entities(entities)
 
 
@@ -105,4 +115,62 @@ class AxeOSSwitchEntity(CoordinatorEntity, SwitchEntity):
         ok = await self._api.set_setting(self._key, False)
         if not ok:
             raise HomeAssistantError(f"Failed to disable {self._key}")
+        await self.coordinator.async_request_refresh()
+
+
+class AxeOSMiningSwitch(CoordinatorEntity, SwitchEntity):
+    """Switch to pause and resume miner operation."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator,
+        api,
+        entry_id: str,
+        host_id: str,
+        description: AxeOSSwitchEntityDescription,
+    ) -> None:
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._api = api
+        self._key = description.key
+        self._attr_unique_id = f"{host_id}_mining"
+        self._attr_device_info = {"identifiers": {(DOMAIN, entry_id)}}
+
+    @property
+    def is_on(self) -> bool | None:
+        if self.coordinator.data is None:
+            return None
+        val = self.coordinator.data.get("miningPaused")
+        if val is None:
+            return None
+        if isinstance(val, bool):
+            return not val
+        if isinstance(val, (int, float)):
+            return val == 0
+        if isinstance(val, str):
+            return val.lower() not in ("true", "1", "on", "yes")
+        return None
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success and self.is_on is not None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        try:
+            ok = await self._api.resume_mining()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(f"Failed to resume mining: {err}") from err
+        if not ok:
+            raise HomeAssistantError("Failed to resume mining")
+        await self.coordinator.async_request_refresh()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        try:
+            ok = await self._api.pause_mining()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(f"Failed to pause mining: {err}") from err
+        if not ok:
+            raise HomeAssistantError("Failed to pause mining")
         await self.coordinator.async_request_refresh()

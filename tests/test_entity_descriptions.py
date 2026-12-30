@@ -7,7 +7,10 @@ from custom_components.axeos_ha_integration.binary_sensor import BINARY_SENSOR_T
 from custom_components.axeos_ha_integration.button import RESTART_BUTTON_DESCRIPTION
 from custom_components.axeos_ha_integration.number import NUMBER_TYPES
 from custom_components.axeos_ha_integration.sensor import SENSOR_TYPES
-from custom_components.axeos_ha_integration.switch import SWITCH_TYPES
+from custom_components.axeos_ha_integration.switch import (
+    MINING_SWITCH_DESCRIPTION,
+    SWITCH_TYPES,
+)
 
 INTEGRATION_DIR = Path(__file__).parent.parent / "custom_components" / "axeos_ha_integration"
 
@@ -18,7 +21,7 @@ def descriptions_by_domain():
         "sensor": SENSOR_TYPES.values(),
         "binary_sensor": BINARY_SENSOR_TYPES.values(),
         "number": NUMBER_TYPES,
-        "switch": SWITCH_TYPES,
+        "switch": (*SWITCH_TYPES, MINING_SWITCH_DESCRIPTION),
         "button": (RESTART_BUTTON_DESCRIPTION,),
     }
 

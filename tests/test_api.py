@@ -190,3 +190,37 @@ def test_host_is_normalized(mock_session, value, expected):
 def test_unsupported_host_input_is_rejected(mock_session, value):
     with pytest.raises(ValueError):
         AxeOSAPI(mock_session, value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("pause_mining", "/api/system/pause"),
+        ("resume_mining", "/api/system/resume"),
+    ],
+)
+async def test_pause_resume_mining_success(api, mock_session, method, path):
+    """Pause and resume POST to their endpoints and return True."""
+    prepare_response(mock_session)
+
+    assert await getattr(api, method)() is True
+    mock_session.request.assert_called_once_with(
+        "POST", f"http://192.168.1.100{path}", json=None
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("pause_mining", "/api/system/pause"),
+        ("resume_mining", "/api/system/resume"),
+    ],
+)
+async def test_pause_resume_mining_failure(api, mock_session, method, path):
+    """Pause and resume failures raise AxeOSApiError."""
+    prepare_response(mock_session, status=500)
+
+    with pytest.raises(AxeOSApiError, match="HTTP 500"):
+        await getattr(api, method)()

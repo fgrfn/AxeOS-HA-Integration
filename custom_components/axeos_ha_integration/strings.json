@@ -311,6 +311,9 @@
       },
       "autoscreenoff": {
         "name": "Automatic screen off"
+      },
+      "mining": {
+        "name": "Mining"
       }
     },
     "button": {

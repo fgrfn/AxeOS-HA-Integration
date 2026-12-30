@@ -10,7 +10,9 @@ from .const import (
     API_SYSTEM_FANSPEED,
     API_SYSTEM_FREQUENCY,
     API_SYSTEM_INFO,
+    API_SYSTEM_PAUSE,
     API_SYSTEM_RESTART,
+    API_SYSTEM_RESUME,
     API_SYSTEM_VOLTAGE,
 )
 
@@ -126,6 +128,18 @@ class AxeOSAPI:
             "POST", API_SYSTEM_FANSPEED, json_body={"fanspeed": fanspeed}
         )
         _LOGGER.info("Fan speed set to %s%% on %s", fanspeed, self.host)
+        return True
+
+    async def pause_mining(self) -> bool:
+        """Pause mining (POST /api/system/pause)."""
+        await self._request("POST", API_SYSTEM_PAUSE)
+        _LOGGER.info("Mining paused on %s", self.host)
+        return True
+
+    async def resume_mining(self) -> bool:
+        """Resume mining (POST /api/system/resume)."""
+        await self._request("POST", API_SYSTEM_RESUME)
+        _LOGGER.info("Mining resumed on %s", self.host)
         return True
 
     async def set_setting(self, key: str, value: bool) -> bool:

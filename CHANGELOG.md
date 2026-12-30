@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unsupported schemes, credentials, paths, queries, and invalid ports.
 
 ### Added
+- Mining switch to pause and resume mining (AxeOS v2.14.0+, where the firmware
+  exposes pause/resume APIs)
 - Pool Dashboard sensor now also links to the per-address dashboards of
   Public Pool (`public-pool.io`), CKPool Solo (`solo`/`eusolo`/`ausolo.ckpool.org`)
   OCEAN (`mine.ocean.xyz`) and

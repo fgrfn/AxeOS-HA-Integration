@@ -312,6 +312,9 @@
       },
       "autoscreenoff": {
         "name": "Bildschirm automatisch ausschalten"
+      },
+      "mining": {
+        "name": "Mining"
       }
     },
     "button": {
