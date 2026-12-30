@@ -2,7 +2,7 @@
   "name": "AxeOS HA Integration",
   "content_in_root": false,
   "country": "DE",
-  "description": "Monitor and control BitAxe & NerdAxe Bitcoin miners. 80+ sensors, custom services, number entities for fan/frequency/voltage control.",
+  "description": "Monitor and control BitAxe & NerdAxe Bitcoin miners. Telemetry, firmware-aware controls, optional API password and custom services.",
   "domains": [
     "axeos_ha_integration"
   ],
