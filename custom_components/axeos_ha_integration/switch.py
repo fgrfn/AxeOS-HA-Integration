@@ -106,13 +106,19 @@ class AxeOSSwitchEntity(CoordinatorEntity, SwitchEntity):
         )
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        ok = await self._api.set_setting(self._key, True)
+        try:
+            ok = await self._api.set_setting(self._key, True)
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(f"Failed to enable {self._key}")
         await self.coordinator.async_request_refresh()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        ok = await self._api.set_setting(self._key, False)
+        try:
+            ok = await self._api.set_setting(self._key, False)
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(f"Failed to disable {self._key}")
         await self.coordinator.async_request_refresh()

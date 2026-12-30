@@ -1,11 +1,11 @@
 """Tests for the AxeOS HA Integration API."""
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import aiohttp
 import pytest
 from aiohttp import ClientSession
 
-from custom_components.axeos_ha_integration.api import AxeOSAPI, AxeOSApiError
+from custom_components.axeos_ha_integration.api import AxeOSAPI, AxeOSApiError, AxeOSAuthError
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ async def test_get_system_info_success(api, mock_session):
     assert result["temp"] == 45.5
     assert result["hashRate"] == 500.0
     mock_session.request.assert_called_once_with(
-        "GET", "http://192.168.1.100/api/system/info", json=None
+        "GET", "http://192.168.1.100/api/system/info", json=None, auth=None, allow_redirects=False
     )
     context.__aexit__.assert_awaited_once()
 
@@ -76,7 +76,7 @@ async def test_restart_system_success(api, mock_session):
 
     assert result is True
     mock_session.request.assert_called_once_with(
-        "POST", "http://192.168.1.100/api/system/restart", json=None
+        "POST", "http://192.168.1.100/api/system/restart", json=None, auth=None, allow_redirects=False
     )
 
 
@@ -100,32 +100,22 @@ async def test_restart_system_failure(api, mock_session):
 
 @pytest.mark.asyncio
 async def test_set_frequency_success(api, mock_session):
-    """Test setting frequency successfully."""
-    prepare_response(mock_session)
-
-    result = await api.set_frequency(500)
-
-    assert result is True
-    mock_session.request.assert_called_once_with(
-        "POST",
-        "http://192.168.1.100/api/system/frequency",
-        json={"frequency": 500},
-    )
+    prepare_response(mock_session, payload={"frequencyOptions": [500], "voltageOptions": [1200]})
+    assert await api.set_frequency(500) is True
+    assert mock_session.request.call_args_list == [
+        call("GET", "http://192.168.1.100/api/system/asic", json=None, auth=None, allow_redirects=False),
+        call("PATCH", "http://192.168.1.100/api/system", json={"frequency": 500}, auth=None, allow_redirects=False),
+    ]
 
 
 @pytest.mark.asyncio
 async def test_set_voltage_success(api, mock_session):
-    """Test setting voltage successfully."""
-    prepare_response(mock_session)
-
-    result = await api.set_voltage(1200)
-
-    assert result is True
-    mock_session.request.assert_called_once_with(
-        "POST",
-        "http://192.168.1.100/api/system/voltage",
-        json={"voltage": 1200},
-    )
+    prepare_response(mock_session, payload={"frequencyOptions": [500], "voltageOptions": [1200]})
+    assert await api.set_voltage(1200) is True
+    assert mock_session.request.call_args_list == [
+        call("GET", "http://192.168.1.100/api/system/asic", json=None, auth=None, allow_redirects=False),
+        call("PATCH", "http://192.168.1.100/api/system", json={"coreVoltage": 1200}, auth=None, allow_redirects=False),
+    ]
 
 
 @pytest.mark.asyncio
@@ -137,9 +127,9 @@ async def test_set_fanspeed_success(api, mock_session):
 
     assert result is True
     mock_session.request.assert_called_once_with(
-        "POST",
-        "http://192.168.1.100/api/system/fanspeed",
-        json={"fanspeed": 75},
+        "PATCH",
+        "http://192.168.1.100/api/system",
+        json={"manualFanSpeed": 75}, auth=None, allow_redirects=False,
     )
 
 
@@ -158,7 +148,7 @@ async def test_client_error_raises_api_error(api, mock_session):
     """Test connection errors are reported to the caller."""
     mock_session.request = MagicMock(side_effect=aiohttp.ClientError("offline"))
 
-    with pytest.raises(AxeOSApiError, match="offline"):
+    with pytest.raises(AxeOSApiError, match="failed"):
         await api.get_system_info()
 
 
@@ -206,7 +196,7 @@ async def test_pause_resume_mining_success(api, mock_session, method, path):
 
     assert await getattr(api, method)() is True
     mock_session.request.assert_called_once_with(
-        "POST", f"http://192.168.1.100{path}", json=None
+        "POST", f"http://192.168.1.100{path}", json=None, auth=None, allow_redirects=False
     )
 
 
@@ -224,3 +214,69 @@ async def test_pause_resume_mining_failure(api, mock_session, method, path):
 
     with pytest.raises(AxeOSApiError, match="HTTP 500"):
         await getattr(api, method)()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [404, 405])
+async def test_legacy_fan_fallback(api, mock_session, status):
+    unsupported, _ = prepare_response(mock_session, status=status)
+    ok, _ = prepare_response(mock_session)
+    mock_session.request.side_effect = [unsupported, ok]
+    assert await api.set_fanspeed(65)
+    assert mock_session.request.call_args_list[-1] == call(
+        "POST", "http://192.168.1.100/api/system/fanspeed",
+        json={"fanspeed": 65}, auth=None, allow_redirects=False
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [302, 401, 403, 429, 500])
+async def test_command_error_never_retries(api, mock_session, status):
+    prepare_response(mock_session, status=status)
+    with pytest.raises(AxeOSApiError):
+        await api.set_fanspeed(65)
+    assert mock_session.request.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_authentication_callback_and_no_redirect(mock_session):
+    callback = MagicMock()
+    api = AxeOSAPI(mock_session, "miner.local", "example-password", on_auth_error=callback)
+    prepare_response(mock_session, status=401)
+    with pytest.raises(AxeOSAuthError) as error:
+        await api.set_fanspeed(50)
+    assert "example-password" not in str(error.value)
+    callback.assert_called_once()
+    mock_session.request.assert_called_once_with(
+        "PATCH", "http://miner.local/api/system", json={"manualFanSpeed": 50},
+        auth=aiohttp.BasicAuth("", "example-password", encoding="utf-8"), allow_redirects=False
+    )
+
+
+@pytest.mark.asyncio
+async def test_model_options_validate_and_allow_newer_ranges(api, mock_session):
+    prepare_response(mock_session, payload={"frequencyOptions": [700, 750]})
+    with pytest.raises(AxeOSApiError, match="Unsupported"):
+        await api.set_frequency(725)
+    assert mock_session.request.call_count == 1
+    assert await api.set_frequency(750)
+
+
+@pytest.mark.asyncio
+async def test_legacy_asic_limits(api, mock_session):
+    unsupported, _ = prepare_response(mock_session, status=404)
+    ok, _ = prepare_response(mock_session)
+    mock_session.request.side_effect = [unsupported, ok]
+    assert await api.set_frequency(500)
+    prepare_response(mock_session, status=404)
+    with pytest.raises(AxeOSApiError, match="Unsupported"):
+        await api.set_frequency(750)
+    assert mock_session.request.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_bad_asic_response_refuses_write(api, mock_session):
+    prepare_response(mock_session, payload={"frequencyOptions": [500, "750"]})
+    with pytest.raises(AxeOSApiError, match="invalid ASIC"):
+        await api.set_frequency(500)
+    assert mock_session.request.call_count == 1

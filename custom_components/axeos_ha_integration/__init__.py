@@ -4,14 +4,16 @@ from math import isfinite
 
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AxeOSAPI, AxeOSApiError
+from .api import AxeOSAPI, AxeOSApiError, AxeOSAuthError
 from .const import (
     CONF_HOST,
     CONF_NAME,
+    CONF_PASSWORD,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MIN_SCAN_INTERVAL,
@@ -44,13 +46,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: AxeOSConfigEntry) -> boo
 
     # Use shared aiohttp session from Home Assistant
     session = async_get_clientsession(hass)
-    api = AxeOSAPI(session, host)
+    api = AxeOSAPI(
+        session, host, entry.data.get(CONF_PASSWORD),
+        on_auth_error=lambda: entry.async_start_reauth(hass),
+    )
 
     hashrate_history: list[float] = []
 
     async def async_update_data():
         try:
             system_info = await api.get_system_info()
+        except AxeOSAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
         except AxeOSApiError as err:
             raise UpdateFailed(f"Cannot fetch system info from {host}: {err}") from err
 
@@ -83,6 +90,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: AxeOSConfigEntry) -> boo
 
     # Initial update to check connectivity; raises ConfigEntryNotReady on failure
     await coordinator.async_config_entry_first_refresh()
+
+    # Optional capability read: unsupported or temporarily unavailable settings
+    # should never prevent otherwise working telemetry from being loaded.
+    try:
+        await api.refresh_asic_options()
+    except AxeOSApiError:
+        _LOGGER.debug("Could not retrieve optional ASIC settings for %s", host)
 
     entry.runtime_data = AxeOSRuntimeData(
         coordinator=coordinator,

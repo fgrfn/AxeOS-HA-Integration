@@ -25,13 +25,13 @@ set_frequency:
           integration: axeos_ha_integration
     frequency:
       name: Frequency
-      description: Frequency in MHz (200-600)
+      description: Frequency in MHz; limited by miner firmware
       required: true
       selector:
         number:
-          min: 200
-          max: 600
-          step: 25
+          min: 1
+          mode: box
+          step: 1
           unit_of_measurement: "MHz"
 
 set_voltage:
@@ -47,13 +47,13 @@ set_voltage:
           integration: axeos_ha_integration
     voltage:
       name: Voltage
-      description: Voltage in mV (1000-1400)
+      description: Voltage in mV; limited by miner firmware
       required: true
       selector:
         number:
-          min: 1000
-          max: 1400
-          step: 10
+          min: 1
+          mode: box
+          step: 1
           unit_of_measurement: "mV"
 
 set_fanspeed:

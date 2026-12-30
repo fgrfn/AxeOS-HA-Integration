@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 
-from .api import AxeOSAPI
+from .api import AxeOSAPI, AxeOSApiError
 from .const import DOMAIN
 from .models import AxeOSRuntimeData
 
@@ -21,6 +21,17 @@ SERVICE_SET_FREQUENCY = "set_frequency"
 SERVICE_SET_VOLTAGE = "set_voltage"
 SERVICE_SET_FANSPEED = "set_fanspeed"
 
+def _whole_number(value):
+    """Reject fractional settings instead of silently rounding them."""
+    try:
+        number = int(value)
+        if isinstance(value, bool) or float(value) != number:
+            raise ValueError
+        return number
+    except (ValueError, TypeError, OverflowError):
+        raise vol.Invalid("Setting must be a whole number") from None
+
+
 SERVICE_RESTART_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
@@ -30,21 +41,21 @@ SERVICE_RESTART_SCHEMA = vol.Schema(
 SERVICE_SET_FREQUENCY_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
-        vol.Required("frequency"): vol.All(vol.Coerce(int), vol.Range(min=200, max=600)),
+        vol.Required("frequency"): vol.All(_whole_number, vol.Range(min=1)),
     }
 )
 
 SERVICE_SET_VOLTAGE_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
-        vol.Required("voltage"): vol.All(vol.Coerce(int), vol.Range(min=1000, max=1400)),
+        vol.Required("voltage"): vol.All(_whole_number, vol.Range(min=1)),
     }
 )
 
 SERVICE_SET_FANSPEED_SCHEMA = vol.Schema(
     {
         vol.Required("entity_id"): cv.entity_id,
-        vol.Required("fanspeed"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+        vol.Required("fanspeed"): vol.All(_whole_number, vol.Range(min=0, max=100)),
     }
 )
 
@@ -85,7 +96,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         entry_id, api = _resolve_api_for_entity(hass, entity_id)
 
         _LOGGER.info("Restarting miner for %s (entry: %s)", entity_id, entry_id)
-        ok = await api.restart_system()
+        try:
+            ok = await api.restart_system()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(f"Restart failed for '{entity_id}'")
 
@@ -101,7 +115,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             entity_id,
             entry_id,
         )
-        ok = await api.set_frequency(frequency)
+        try:
+            ok = await api.set_frequency(frequency)
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(
                 f"Setting frequency to {frequency} MHz failed for '{entity_id}'"
@@ -119,7 +136,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             entity_id,
             entry_id,
         )
-        ok = await api.set_voltage(voltage)
+        try:
+            ok = await api.set_voltage(voltage)
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(
                 f"Setting voltage to {voltage} mV failed for '{entity_id}'"
@@ -137,7 +157,10 @@ async def async_setup_services(hass: HomeAssistant) -> None:
             entity_id,
             entry_id,
         )
-        ok = await api.set_fanspeed(fanspeed)
+        try:
+            ok = await api.set_fanspeed(fanspeed)
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not ok:
             raise HomeAssistantError(
                 f"Setting fan speed to {fanspeed}% failed for '{entity_id}'"

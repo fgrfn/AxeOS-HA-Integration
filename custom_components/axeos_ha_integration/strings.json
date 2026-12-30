@@ -7,13 +7,34 @@
         "data": {
           "host": "Host (IP address)",
           "name": "Name",
-          "scan_interval": "Scan interval (seconds)"
+          "scan_interval": "Scan interval (seconds)",
+          "password": "Miner password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update password",
+        "description": "Enter the password or leave blank to remove it. If only commands require authentication, validation occurs when you retry your command.",
+        "data": {
+          "password": "Miner password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change password",
+        "description": "Enter the password or leave blank to remove it. If only commands require authentication, validation occurs when you retry your command.",
+        "data": {
+          "password": "Miner password"
         }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the miner.",
-      "invalid_host": "Invalid host address."
+      "invalid_host": "Invalid host address.",
+      "invalid_auth": "Password invalid or required.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "reauth_successful": "Authentication updated.",
+      "reconfigure_successful": "Configuration updated."
     }
   },
   "options": {

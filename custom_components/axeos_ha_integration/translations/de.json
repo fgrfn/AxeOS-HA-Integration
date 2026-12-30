@@ -7,14 +7,35 @@
         "data": {
           "host": "IP oder Hostname des Miners",
           "name": "Name (optional)",
-          "scan_interval": "Scan-Intervall (Sekunden)"
+          "scan_interval": "Scan-Intervall (Sekunden)",
+          "password": "Miner-Passwort"
         },
         "description": "Gebe die IP-Adresse oder den Hostnamen deines AxeOS Miners an."
+      },
+      "reauth_confirm": {
+        "title": "Passwort aktualisieren",
+        "description": "Passwort eingeben oder leer lassen, um es zu entfernen. Wenn nur Befehle geschützt sind, kann die Anmeldung erst beim nächsten Befehl überprüft werden.",
+        "data": {
+          "password": "Miner-Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Passwort ändern",
+        "description": "Passwort eingeben oder leer lassen, um es zu entfernen. Wenn nur Befehle geschützt sind, kann die Anmeldung erst beim nächsten Befehl überprüft werden.",
+        "data": {
+          "password": "Miner-Passwort"
+        }
       }
     },
     "error": {
       "invalid_host": "Ungültige Host-Angabe.",
-      "cannot_connect": "Verbindung zum Miner fehlgeschlagen."
+      "cannot_connect": "Verbindung zum Miner fehlgeschlagen.",
+      "invalid_auth": "Passwort ungültig oder erforderlich.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "reauth_successful": "Anmeldung aktualisiert.",
+      "reconfigure_successful": "Konfiguration aktualisiert."
     }
   },
   "options": {

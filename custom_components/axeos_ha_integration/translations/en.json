@@ -7,14 +7,35 @@
         "data": {
           "host": "Miner IP or Hostname",
           "name": "Name (optional)",
-          "scan_interval": "Scan interval (seconds)"
+          "scan_interval": "Scan interval (seconds)",
+          "password": "Miner password"
         },
         "description": "Please enter the IP address or hostname of your AxeOS Miner."
+      },
+      "reauth_confirm": {
+        "title": "Update password",
+        "description": "Enter the password or leave blank to remove it. If only commands require authentication, validation occurs when you retry your command.",
+        "data": {
+          "password": "Miner password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change password",
+        "description": "Enter the password or leave blank to remove it. If only commands require authentication, validation occurs when you retry your command.",
+        "data": {
+          "password": "Miner password"
+        }
       }
     },
     "error": {
       "invalid_host": "Invalid host input.",
-      "cannot_connect": "Failed to connect to miner."
+      "cannot_connect": "Failed to connect to miner.",
+      "invalid_auth": "Password invalid or required.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "reauth_successful": "Authentication updated.",
+      "reconfigure_successful": "Configuration updated."
     }
   },
   "options": {

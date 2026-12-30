@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Support documented firmware setting endpoints and device-specific ASIC options with guarded legacy fallback.
+- Add optional miner password, reauthentication and reconfiguration.
+
 ### Fixed
 - Accept every successful HTTP 2xx response for miner commands, including
   firmware variants that acknowledge commands with 202 or 204.
