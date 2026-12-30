@@ -28,6 +28,12 @@
 
 ---
 
+### Firmware compatibility and authentication
+
+AxeOS settings use the documented `PATCH /api/system` endpoint. Legacy fork-specific controls are tried only if the endpoint explicitly returns HTTP 404 or 405. Clock and voltage writes use the firmware's advertised ASIC options when available; older firmware without these options retains the previous conservative limits. Manual fan speed updates the manual target without overriding automatic fan control.
+
+If your miner requires an API password, enter it when adding the integration or choose **Reconfigure** on an existing entry. A rejected request opens a reauthentication flow. A miner with public telemetry and protected commands can only validate a password when you retry a command; no test command is sent automatically. HTTP Basic authentication is not encrypted. Use a trusted, isolated LAN and do not expose the miner to the public internet.
+
 ## Installation
 
 > **Requirement:** Home Assistant 2024.11 or newer.
@@ -144,8 +150,8 @@ After setup, click **Configure** on the integration to adjust:
 
 #### Number Entities
 - **Fan Speed** — slider (0–100 %)
-- **Frequency** — box (200–600 MHz)
-- **Core Voltage** — box (1000–1400 mV)
+- **Frequency** — box (firmware-supported values; legacy 200–600 MHz)
+- **Core Voltage** — box (firmware-supported values; legacy 1000–1400 mV)
 
 #### Switches
 - Auto Fan Speed, Invert Fan Polarity
@@ -333,9 +339,3 @@ This project is licensed under the [MIT License](LICENSE).
 <p align="center">
   <b>Made with ❤️ for the Bitcoin mining community</b>
 </p>
-
-### Firmware compatibility and authentication
-
-AxeOS settings use the documented `PATCH /api/system` endpoint. Legacy fork-specific controls are tried only if the endpoint explicitly returns HTTP 404 or 405. Clock and voltage writes use the firmware's advertised ASIC options when available; older firmware without these options retains the previous conservative limits. Manual fan speed updates the manual target without overriding automatic fan control.
-
-If your miner requires an API password, enter it when adding the integration or choose **Reconfigure** on an existing entry. A rejected request opens a reauthentication flow. A miner with public telemetry and protected commands can only validate a password when you retry a command; no test command is sent automatically. HTTP Basic authentication is not encrypted. Use a trusted, isolated LAN and do not expose the miner to the public internet.

@@ -280,3 +280,19 @@ async def test_bad_asic_response_refuses_write(api, mock_session):
     with pytest.raises(AxeOSApiError, match="invalid ASIC"):
         await api.set_frequency(500)
     assert mock_session.request.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_timeout_does_not_retry_command(api, mock_session):
+    mock_session.request = MagicMock(side_effect=TimeoutError)
+    with pytest.raises(AxeOSApiError, match="timed out"):
+        await api.set_fanspeed(65)
+    assert mock_session.request.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_asic_auth_failure_prevents_control_write(api, mock_session):
+    prepare_response(mock_session, status=401)
+    with pytest.raises(AxeOSAuthError):
+        await api.set_frequency(500)
+    assert mock_session.request.call_count == 1

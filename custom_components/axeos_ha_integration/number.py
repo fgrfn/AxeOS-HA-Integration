@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from math import gcd, isfinite
 from dataclasses import dataclass
+from math import gcd, isfinite
 
 from homeassistant.components.number import (
     NumberEntity,
