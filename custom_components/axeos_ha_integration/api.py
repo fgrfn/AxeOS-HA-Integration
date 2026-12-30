@@ -196,7 +196,12 @@ class AxeOSAPI:
         """Set the manual fan target without changing automatic fan control."""
         if type(fanspeed) is not int or not 0 <= fanspeed <= 100:
             raise AxeOSApiError("Fan speed must be an integer from 0 to 100")
-        return await self._set_control("manualFanSpeed", fanspeed, API_SYSTEM_FANSPEED, "fanspeed")
+        if not self.system_info:
+            await self.get_system_info()
+        # ESP-Miner v2.9 exposed the writable target as fanspeed. Later
+        # versions expose a separate manualFanSpeed setting in system info.
+        key = "manualFanSpeed" if "manualFanSpeed" in self.system_info else "fanspeed"
+        return await self._set_control(key, fanspeed, API_SYSTEM_FANSPEED, "fanspeed")
 
     async def pause_mining(self) -> bool:
         """Pause mining (POST /api/system/pause)."""

@@ -24,6 +24,10 @@ jobs:
             homeassistant-version: "2026.9.0"
             compatibility-requirements: "homeassistant==2026.9.0"
             constraints-url: "https://raw.githubusercontent.com/home-assistant/core/2026.9.0/homeassistant/package_constraints.txt"
+          - python-version: "3.14.2"
+            homeassistant-version: "2026.12.4"
+            compatibility-requirements: "homeassistant==2026.12.4"
+            constraints-url: "https://raw.githubusercontent.com/home-assistant/core/2026.12.4/homeassistant/package_constraints.txt"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

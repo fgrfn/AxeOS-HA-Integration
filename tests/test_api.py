@@ -17,7 +17,9 @@ def mock_session():
 @pytest.fixture
 def api(mock_session):
     """Create an AxeOSAPI instance with mock session."""
-    return AxeOSAPI(mock_session, "192.168.1.100")
+    api = AxeOSAPI(mock_session, "192.168.1.100")
+    api.system_info = {"manualFanSpeed": 50}
+    return api
 
 
 def prepare_response(mock_session, status=200, payload=None):
@@ -242,6 +244,7 @@ async def test_command_error_never_retries(api, mock_session, status):
 async def test_authentication_callback_and_no_redirect(mock_session):
     callback = MagicMock()
     api = AxeOSAPI(mock_session, "miner.local", "example-password", on_auth_error=callback)
+    api.system_info = {"manualFanSpeed": 50}
     prepare_response(mock_session, status=401)
     with pytest.raises(AxeOSAuthError) as error:
         await api.set_fanspeed(50)
@@ -296,3 +299,14 @@ async def test_asic_auth_failure_prevents_control_write(api, mock_session):
     with pytest.raises(AxeOSAuthError):
         await api.set_frequency(500)
     assert mock_session.request.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_old_stock_firmware_fan_target(api, mock_session):
+    api.system_info = {"fanspeed": 45, "version": "v2.9.0"}
+    prepare_response(mock_session)
+    assert await api.set_fanspeed(65)
+    mock_session.request.assert_called_once_with(
+        "PATCH", "http://192.168.1.100/api/system", json={"fanspeed": 65},
+        auth=None, allow_redirects=False
+    )

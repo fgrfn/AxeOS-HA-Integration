@@ -17,9 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Use documented `PATCH /api/system` for frequency, voltage and manual fan control;
   legacy fork-specific POST endpoints are attempted only after HTTP 404 or 405.
-- Preserve automatic fan control when changing the manual target.
+- Preserve automatic fan control when changing the manual target; support the older stock `fanspeed` and newer `manualFanSpeed` keys.
 - Keep number entity IDs stable and mark missing/invalid numeric values unavailable.
-- Update the README, examples and test documentation.
+- Update the README, examples and test documentation, including the built-in Marketplace custom-repository installation path.
+- Extend CI to Home Assistant 2026.12.4 while retaining the previous and minimum-supported versions.
 
 ### Fixed
 - Avoid retrying writes after authentication, connection, timeout or other HTTP failures.

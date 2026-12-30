@@ -1,6 +1,6 @@
 # Tests für AxeOS HA Integration
 
-Diese Integration enthält Unit-Tests für API, Konfiguration, Entitäten und Dienste. GitHub Actions prüft Home Assistant 2024.11 (Python 3.12) und 2026.9 (Python 3.14), mindestens 80 % Coverage, Ruff, Versionskonsistenz und Sicherheitsprüfungen.
+Diese Integration enthält Unit-Tests für API, Konfiguration, Entitäten und Dienste. GitHub Actions prüft Home Assistant 2024.11 (Python 3.12) und 2026.9 und 2026.12.4 (Python 3.14.2), mindestens 80 % Coverage, Ruff, Versionskonsistenz und Sicherheitsprüfungen.
 
 ## Installation der Test-Abhängigkeiten
 
