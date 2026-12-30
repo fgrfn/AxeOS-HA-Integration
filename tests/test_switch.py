@@ -98,6 +98,13 @@ async def test_mining_switch_unavailable_when_field_missing():
         (True, False),
         (1, False),
         ("true", False),
+        (" YES ", False),
+        ("off", True),
+        ("", None),
+        ("unknown", None),
+        (2, None),
+        (-1, None),
+        (0.5, None),
         (None, None),
     ],
 )

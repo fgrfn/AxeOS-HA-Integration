@@ -143,14 +143,14 @@ class AxeOSMiningSwitch(CoordinatorEntity, SwitchEntity):
         if self.coordinator.data is None:
             return None
         val = self.coordinator.data.get("miningPaused")
-        if val is None:
-            return None
-        if isinstance(val, bool):
-            return not val
-        if isinstance(val, (int, float)):
+        if isinstance(val, (int, float)) and val in (0, 1):
             return val == 0
         if isinstance(val, str):
-            return val.lower() not in ("true", "1", "on", "yes")
+            val = val.strip().lower()
+            if val in ("true", "1", "on", "yes"):
+                return False
+            if val in ("false", "0", "off", "no"):
+                return True
         return None
 
     @property
