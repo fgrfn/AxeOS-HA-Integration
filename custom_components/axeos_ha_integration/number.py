@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from math import gcd, isfinite
 
 from homeassistant.components.number import (
     NumberEntity,
@@ -15,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import AxeOSApiError
 from .const import DOMAIN
 from .models import AxeOSConfigEntry
 
@@ -97,25 +99,51 @@ class AxeOSNumberEntity(CoordinatorEntity, NumberEntity):
         """Return the current value."""
         if self.coordinator.data is None:
             return None
-        return self.coordinator.data.get(self._data_path)
+        data = self.coordinator.data
+        value = data.get("manualFanSpeed", data.get("fanspeed")) if self._key == "fanspeed" else data.get(self._data_path)
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value) else None
+
+    def _options(self) -> tuple[int, ...]:
+        options = self._api.asic_options
+        return options.get(self._key, ()) if isinstance(options, dict) else ()
+
+    @property
+    def native_min_value(self) -> float:
+        options = self._options()
+        return options[0] if options else self.entity_description.native_min_value
+
+    @property
+    def native_max_value(self) -> float:
+        options = self._options()
+        return options[-1] if options else self.entity_description.native_max_value
+
+    @property
+    def native_step(self) -> float:
+        options = self._options()
+        return gcd(*(b - a for a, b in zip(options, options[1:]))) if len(options) > 1 else self.entity_description.native_step
 
     @property
     def available(self) -> bool:
         """Return True if entity is available."""
         return (
-            self.coordinator.last_update_success and self.coordinator.data is not None
+            self.coordinator.last_update_success and self.native_value is not None
         )
 
     async def async_set_native_value(self, value: float) -> None:
         """Set new value."""
-        if self._key == "fanspeed":
-            success = await self._api.set_fanspeed(int(value))
-        elif self._key == "frequency":
-            success = await self._api.set_frequency(int(value))
-        elif self._key == "coreVoltage":
-            success = await self._api.set_voltage(int(value))
-        else:
-            raise HomeAssistantError(f"Unsupported AxeOS setting: {self._key}")
+        if not isfinite(value) or int(value) != value:
+            raise HomeAssistantError("AxeOS settings require whole numbers")
+        try:
+            if self._key == "fanspeed":
+                success = await self._api.set_fanspeed(int(value))
+            elif self._key == "frequency":
+                success = await self._api.set_frequency(int(value))
+            elif self._key == "coreVoltage":
+                success = await self._api.set_voltage(int(value))
+            else:
+                raise HomeAssistantError(f"Unsupported AxeOS setting: {self._key}")
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
 
         if not success:
             raise HomeAssistantError(f"Failed to set {self._key} to {value}")

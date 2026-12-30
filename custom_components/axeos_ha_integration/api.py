@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any, cast
 from urllib.parse import urlsplit
 
@@ -7,6 +8,7 @@ import aiohttp
 
 from .const import (
     API_SYSTEM,
+    API_SYSTEM_ASIC,
     API_SYSTEM_FANSPEED,
     API_SYSTEM_FREQUENCY,
     API_SYSTEM_INFO,
@@ -47,14 +49,45 @@ def _normalize_host(host: str) -> str:
 class AxeOSApiError(Exception):
     """Raised when communication with an AxeOS miner fails."""
 
+    def __init__(self, message: str, *, status: int | None = None):
+        super().__init__(message)
+        self.status = status
+
+
+class AxeOSAuthError(AxeOSApiError):
+    """The miner rejected API authentication."""
+
+
+# Older firmware/forks may not expose /api/system/asic.
+LEGACY_LIMITS = {"frequency": (200, 600), "coreVoltage": (1000, 1400)}
+
+
+def _parse_options(value: Any) -> tuple[int, ...] | None:
+    """Accept only a nonempty array of positive integer model options."""
+    if value is None or value == []:
+        return None
+    if not isinstance(value, list) or not all(type(item) is int and item > 0 for item in value):
+        raise AxeOSApiError("Miner returned invalid ASIC setting options")
+    return tuple(sorted(set(value)))
+
 
 class AxeOSAPI:
     """Client class to communicate with an AxeOS miner via HTTP."""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str):
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        password: str | None = None,
+        *,
+        on_auth_error: Callable[[], None] | None = None,
+    ):
         self.session = session
         self.host = _normalize_host(host)
+        self._auth = aiohttp.BasicAuth("", password, encoding="utf-8") if password else None
+        self._on_auth_error = on_auth_error
         self.system_info = {}
+        self.asic_options: dict[str, tuple[int, ...]] = {}
 
     async def _request(
         self,
@@ -69,11 +102,16 @@ class AxeOSAPI:
         try:
             async with asyncio.timeout(API_TIMEOUT):
                 async with self.session.request(
-                    method, url, json=json_body
+                    method, url, json=json_body, auth=self._auth, allow_redirects=False
                 ) as response:
+                    if response.status == 401:
+                        if self._on_auth_error is not None:
+                            self._on_auth_error()
+                        raise AxeOSAuthError("Miner returned HTTP 401 (authentication required)", status=401)
                     if not 200 <= response.status < 300:
                         raise AxeOSApiError(
-                            f"AxeOS request to {url} returned HTTP {response.status}"
+                            f"AxeOS request to {url} returned HTTP {response.status}",
+                            status=response.status,
                         )
 
                     if not expect_json:
@@ -87,8 +125,8 @@ class AxeOSAPI:
                     return cast(dict[str, Any], payload)
         except TimeoutError as err:
             raise AxeOSApiError(f"AxeOS request to {url} timed out") from err
-        except aiohttp.ClientError as err:
-            raise AxeOSApiError(f"AxeOS request to {url} failed: {err}") from err
+        except aiohttp.ClientError:
+            raise AxeOSApiError(f"AxeOS request to {url} failed") from None
         except ValueError as err:
             raise AxeOSApiError(
                 f"AxeOS request to {url} returned invalid JSON"
@@ -108,27 +146,62 @@ class AxeOSAPI:
         _LOGGER.info("Restart command sent successfully to %s", self.host)
         return True
 
+    async def refresh_asic_options(self) -> None:
+        """Read firmware-specific safe clock and voltage options."""
+        try:
+            payload = cast(dict[str, Any], await self._request(
+                "GET", API_SYSTEM_ASIC, expect_json=True
+            ))
+        except AxeOSApiError as err:
+            if err.status not in (404, 405):
+                raise
+            self.asic_options = {}
+            return
+        options = {}
+        for key, field in (("frequency", "frequencyOptions"), ("coreVoltage", "voltageOptions")):
+            values = _parse_options(payload.get(field))
+            if values is not None:
+                options[key] = values
+        self.asic_options = options
+
+    async def _validate_asic_setting(self, key: str, value: int) -> None:
+        await self.refresh_asic_options()
+        options = self.asic_options.get(key)
+        minimum, maximum = LEGACY_LIMITS[key]
+        if type(value) is not int or (
+            value not in options if options else not minimum <= value <= maximum
+        ):
+            raise AxeOSApiError(f"Unsupported {key} value: {value}")
+
+    async def _set_control(self, key: str, value: int, path: str, legacy_key: str) -> bool:
+        try:
+            await self._request("PATCH", API_SYSTEM, json_body={key: value})
+        except AxeOSApiError as err:
+            if err.status not in (404, 405):
+                raise
+            await self._request("POST", path, json_body={legacy_key: value})
+        return True
+
     async def set_frequency(self, frequency: int) -> bool:
         """Set the mining frequency."""
-        await self._request(
-            "POST", API_SYSTEM_FREQUENCY, json_body={"frequency": frequency}
-        )
-        _LOGGER.info("Frequency set to %s MHz on %s", frequency, self.host)
-        return True
+        await self._validate_asic_setting("frequency", frequency)
+        return await self._set_control("frequency", frequency, API_SYSTEM_FREQUENCY, "frequency")
 
     async def set_voltage(self, voltage: int) -> bool:
         """Set the core voltage."""
-        await self._request("POST", API_SYSTEM_VOLTAGE, json_body={"voltage": voltage})
-        _LOGGER.info("Voltage set to %s mV on %s", voltage, self.host)
-        return True
+        await self._validate_asic_setting("coreVoltage", voltage)
+        return await self._set_control("coreVoltage", voltage, API_SYSTEM_VOLTAGE, "voltage")
 
     async def set_fanspeed(self, fanspeed: int) -> bool:
-        """Set the fan speed percentage."""
-        await self._request(
-            "POST", API_SYSTEM_FANSPEED, json_body={"fanspeed": fanspeed}
-        )
-        _LOGGER.info("Fan speed set to %s%% on %s", fanspeed, self.host)
-        return True
+        """Set the manual fan target without changing automatic fan control."""
+        if type(fanspeed) is not int or not 0 <= fanspeed <= 100:
+            raise AxeOSApiError("Fan speed must be an integer from 0 to 100")
+        if not self.system_info:
+            await self.get_system_info()
+        # ESP-Miner v2.9 exposed the writable target as fanspeed. Later
+        # versions expose a separate manualFanSpeed setting in system info.
+        key = "manualFanSpeed" if "manualFanSpeed" in self.system_info else "fanspeed"
+        return await self._set_control(key, fanspeed, API_SYSTEM_FANSPEED, "fanspeed")
 
     async def pause_mining(self) -> bool:
         """Pause mining (POST /api/system/pause)."""

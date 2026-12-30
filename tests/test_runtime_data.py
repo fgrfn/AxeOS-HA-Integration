@@ -19,6 +19,7 @@ async def test_setup_stores_typed_runtime_data():
     entry.data = {"host": "192.0.2.1", "name": "Miner", "scan_interval": 30}
     entry.options = {}
     api = MagicMock()
+    api.refresh_asic_options = AsyncMock()
     coordinator = MagicMock()
     coordinator.data = {"boardVersion": "204", "version": "2.0"}
     coordinator.async_config_entry_first_refresh = AsyncMock()

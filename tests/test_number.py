@@ -42,3 +42,12 @@ async def test_number_setup_values_and_commands():
     api.set_frequency.assert_awaited_once_with(525)
     api.set_voltage.assert_awaited_once_with(1250)
     assert coordinator.async_request_refresh.await_count == 3
+
+    coordinator.data["manualFanSpeed"] = 60
+    assert by_key["fanspeed"].native_value == 60
+    api.asic_options = {"frequency": (500, 700, 750)}
+    assert by_key["frequency"].native_min_value == 500
+    assert by_key["frequency"].native_max_value == 750
+    assert by_key["frequency"].native_step == 50
+    coordinator.data.pop("frequency")
+    assert not by_key["frequency"].available

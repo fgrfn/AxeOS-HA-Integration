@@ -20,6 +20,7 @@ async def test_setup_entry_initializes_coordinator_and_platforms():
     entry.add_update_listener.return_value = MagicMock()
 
     api = MagicMock()
+    api.refresh_asic_options = AsyncMock()
     api.get_system_info = AsyncMock(return_value={"hashRate": 500})
     coordinator = MagicMock()
     coordinator.data = {"boardVersion": "204", "version": "2.0"}
@@ -96,7 +97,7 @@ async def test_setup_clamps_legacy_non_positive_scan_interval():
 
     with (
         patch("custom_components.axeos_ha_integration.async_get_clientsession"),
-        patch("custom_components.axeos_ha_integration.AxeOSAPI"),
+        patch("custom_components.axeos_ha_integration.AxeOSAPI") as api_class,
         patch(
             "custom_components.axeos_ha_integration.DataUpdateCoordinator",
             return_value=coordinator,
@@ -107,6 +108,7 @@ async def test_setup_clamps_legacy_non_positive_scan_interval():
             new=AsyncMock(),
         ),
     ):
+        api_class.return_value.refresh_asic_options = AsyncMock()
         assert await async_setup_entry(hass, entry) is True
 
     assert coordinator_class.call_args.kwargs["update_interval"].total_seconds() == 1

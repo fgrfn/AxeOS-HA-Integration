@@ -119,3 +119,36 @@ async def test_options_flow_rejects_non_positive_scan_intervals():
 
     with pytest.raises(vol.Invalid):
         schema({"scan_interval": 0})
+
+
+@pytest.mark.asyncio
+async def test_config_flow_optional_password():
+    flow = AxeOSHaIntegrationConfigFlow()
+    flow.hass = MagicMock()
+    flow._async_abort_entries_match = MagicMock()
+    flow.async_create_entry = MagicMock()
+    with (
+        patch("custom_components.axeos_ha_integration.config_flow.async_get_clientsession"),
+        patch("custom_components.axeos_ha_integration.config_flow.AxeOSAPI") as api,
+    ):
+        api.return_value.get_system_info = AsyncMock()
+        api.return_value.host = "miner.local"
+        await flow.async_step_user({"host": "miner.local", "password": "test-secret"})
+    assert flow.async_create_entry.call_args.kwargs["data"]["password"] == "test-secret"
+    assert api.call_args.args[-1] == "test-secret"
+
+
+@pytest.mark.asyncio
+async def test_reauth_updates_password_after_read_probe():
+    flow = AxeOSHaIntegrationConfigFlow()
+    flow.hass = MagicMock()
+    entry = MagicMock(data={"host": "miner.local"})
+    flow._get_reauth_entry = MagicMock(return_value=entry)
+    flow.async_update_reload_and_abort = MagicMock()
+    with (
+        patch("custom_components.axeos_ha_integration.config_flow.async_get_clientsession"),
+        patch("custom_components.axeos_ha_integration.config_flow.AxeOSAPI") as api,
+    ):
+        api.return_value.get_system_info = AsyncMock()
+        await flow.async_step_reauth_confirm({"password": "new-secret"})
+    flow.async_update_reload_and_abort.assert_called_once_with(entry, data_updates={"password": "new-secret"})

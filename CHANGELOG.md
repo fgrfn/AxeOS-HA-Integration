@@ -7,25 +7,95 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Optional API password with reauthentication and reconfiguration, including firmware
+  where telemetry is public but commands require credentials.
+- English and German password configuration labels and instructions.
+- Firmware-reported ASIC frequency and voltage options for number entities and services,
+  with conservative limits when the endpoint is not supported.
+
+### Changed
+- Use documented `PATCH /api/system` for frequency, voltage and manual fan control;
+  legacy fork-specific POST endpoints are attempted only after HTTP 404 or 405.
+- Preserve automatic fan control when changing the manual target; support the older stock `fanspeed` and newer `manualFanSpeed` keys.
+- Keep number entity IDs stable and mark missing/invalid numeric values unavailable.
+- Update the README, examples and test documentation, including the built-in Marketplace custom-repository installation path.
+- Extend CI to Home Assistant 2026.12.4 while retaining the previous and minimum-supported versions.
+
 ### Fixed
-- Accept every successful HTTP 2xx response for miner commands, including
-  firmware variants that acknowledge commands with 202 or 204.
-- Normalize pasted HTTP miner URLs before storing config entries and reject
-  unsupported schemes, credentials, paths, queries, and invalid ports.
+- Avoid retrying writes after authentication, connection, timeout or other HTTP failures.
+- Prevent authentication credentials from being forwarded through redirects.
+- Reject unsupported or fractional ASIC settings rather than silently sending invalid values.
+
+## [1.13.0] - 2026-12-30
 
 ### Added
 - Mining switch to pause and resume mining (AxeOS v2.14.0+, where the firmware
-  exposes pause/resume APIs)
+  exposes pause/resume APIs).
+
+### Fixed
+- Decode supported miningPaused boolean, numeric and string values; unknown values
+  leave the mining switch unavailable rather than misreporting its state.
+- Pin CI runner image for reproducible test execution.
+
+## [1.12.4] - 2026-11-11
+
+### Fixed
+- Robust hashrate history handling.
+- Accept every successful HTTP 2xx response for miner commands, including
+  firmware variants that acknowledge commands with 202 or 204.
+- Update test dependencies.
+
+## [1.12.3] - 2026-11-07
+
+### Fixed
+- Validate polling intervals and prevent non-positive update loops.
+
+## [1.12.2] - 2026-11-01
+
+### Fixed
+- Normalize pasted HTTP miner URLs before storing config entries and reject
+  unsupported schemes, credentials, paths, queries, and invalid ports.
+- Update CI dependency constraints.
+
+## [1.12.1] - 2026-10-21
+
+### Changed
+- Update nightly CI.
+
+## [1.12.0] - 2026-10-04
+
+### Added
 - Pool Dashboard sensor now also links to the per-address dashboards of
-  Public Pool (`public-pool.io`), CKPool Solo (`solo`/`eusolo`/`ausolo.ckpool.org`)
-  OCEAN (`mine.ocean.xyz`) and
-  HashedMax (`btc`/`eu.btc.hmpool.io`), in addition to BTC PoW Lab
+  Public Pool, CKPool Solo, OCEAN and HashedMax.
+
+## [1.11.7] - 2026-10-03
+
+### Added
+- Pool Dashboard sensor support for BTC PoW Lab.
+
+### Changed
+- Update Home Assistant compatibility CI.
+
+## [1.11.6] - 2026-09-27
+
+### Changed
+- Update Home Assistant test dependency.
+
+## [1.11.5] - 2026-09-25
+
+### Changed
+- Update test dependencies.
+
+## [1.11.4]
+
+### Added
 - English and German translations for every sensor, binary sensor, number, switch,
-  and button entity
+  and button entity.
 
 ### Changed
 - Entity metadata is defined with Home Assistant `EntityDescription` classes
-  instead of positional tuples and hard-coded entity names
+  instead of positional tuples and hard-coded entity names.
 
 ## [1.11.0] - 2026-07-13
 

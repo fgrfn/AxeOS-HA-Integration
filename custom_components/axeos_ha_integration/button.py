@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import AxeOSAPI
+from .api import AxeOSAPI, AxeOSApiError
 from .const import DOMAIN
 from .models import AxeOSConfigEntry
 
@@ -70,7 +70,10 @@ class AxeOSRestartButton(CoordinatorEntity, ButtonEntity):
         _LOGGER.debug(
             "Restart requested for BitAxe %s (%s)", self.miner_name, self.host_id
         )
-        success = await self.api.restart_system()
+        try:
+            success = await self.api.restart_system()
+        except AxeOSApiError as err:
+            raise HomeAssistantError(str(err)) from err
         if not success:
             raise HomeAssistantError(f"Restart failed for {self.host_id}")
         _LOGGER.info("Restart successfully sent to %s", self.host_id)

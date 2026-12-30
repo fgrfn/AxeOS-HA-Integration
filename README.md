@@ -8,7 +8,7 @@
 
 [![GitHub Release](https://img.shields.io/github/v/release/fgrfn/AxeOS-HA-Integration?style=for-the-badge)](https://github.com/fgrfn/AxeOS-HA-Integration/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
-[![HACS](https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge)](https://github.com/hacs/integration)
+[![Marketplace / HACS](https://img.shields.io/badge/Marketplace%20%2F%20HACS-Custom-41BDF5.svg?style=for-the-badge)](https://www.home-assistant.io/integrations/marketplace/#custom-repositories)
 
 </div>
 
@@ -20,19 +20,37 @@
 
 | | |
 |---|---|
-| 📊 **80+ sensors** | Power, hashrate (instant / 1m / 10m / 1h / 1d), temperatures, shares, difficulty, network, hardware diagnostics |
-| 🎛️ **Full control** | Fan speed, frequency and core voltage as number entities, restart button, custom services for automations |
-| 🔌 **Device support** | BitAxe (standard AxeOS firmware) and NerdAxe (extended API) with automatic capability detection |
+| 📊 **Telemetry** | Power, hashrate (instant / 1m / 10m / 1h / 1d), temperatures, shares, difficulty, network, hardware diagnostics |
+| 🎛️ **Full control** | Fan speed, frequency and core voltage as number entities, restart button, custom services for automations, plus pause/resume on supported firmware |
+| 🔌 **Device support** | BitAxe (standard AxeOS firmware) and NerdAxe (extended API) with firmware-specific ASIC options and guarded legacy fallback |
+| 🔒 **Optional API password** | HTTP Basic authentication, reauthentication and reconfiguration where supported |
 | 🧩 **HA native** | Device classes, state classes, entity categories, long-term statistics, availability tracking |
 | 🌍 **Multi-miner** | Unlimited miners as separate devices; English and German translations |
 
 ---
 
+### Firmware compatibility and authentication
+
+AxeOS settings use the documented `PATCH /api/system` endpoint. Legacy fork-specific controls are tried only if the endpoint explicitly returns HTTP 404 or 405. Clock and voltage writes use the firmware's advertised ASIC options when available; older firmware without these options retains the previous conservative limits. Manual fan speed updates the manual target without overriding automatic fan control, using the firmware's advertised `manualFanSpeed` field when present and the older stock `fanspeed` setting otherwise.
+
+If your miner requires an API password, enter it when adding the integration or choose **Reconfigure** on an existing entry. A rejected request opens a reauthentication flow. A miner with public telemetry and protected commands can only validate a password when you retry a command; no test command is sent automatically. HTTP Basic authentication is not encrypted. Use a trusted, isolated LAN and do not expose the miner to the public internet.
+
 ## Installation
 
 > **Requirement:** Home Assistant 2024.11 or newer.
 
-### HACS (Recommended)
+### Home Assistant Marketplace (2026.11 and newer, recommended)
+
+This integration is distributed as a custom repository, not a default Marketplace catalog entry.
+
+1. Open **Settings** → **Marketplace**.
+2. Select **Add from link** and enter `https://github.com/fgrfn/AxeOS-HA-Integration`.
+3. Choose **Add**; connect your GitHub account if Home Assistant requests it.
+4. Install **AxeOS HA Integration** and restart Home Assistant as prompted.
+
+Existing installations migrated from HACS continue to use the same integration and folder. See the [Marketplace custom-repository instructions](https://www.home-assistant.io/integrations/marketplace/#custom-repositories).
+
+### HACS (Home Assistant 2024.11–2026.10)
 
 [![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fgrfn&repository=AxeOS-HA-Integration&category=integration)
 
@@ -65,6 +83,7 @@
 3. Enter:
    - **Host:** IP address or hostname of your miner (e.g. `192.168.1.100`)
    - **Name:** Optional friendly name (e.g. "BitAxe Gamma")
+   - **Miner password:** Optional; only needed if your firmware requires authentication.
    - **Scan Interval:** How often to poll data (default: 30 seconds)
 
 ### Options
@@ -82,7 +101,7 @@ After setup, click **Configure** on the integration to adjust:
 ## Entities
 
 <details>
-<summary><b>Sensors (80+)</b> — click to expand</summary>
+<summary><b>Sensors</b> — click to expand</summary>
 
 #### Power & Performance
 - Power Consumption (W), Voltage (mV), Current (mA)
@@ -128,7 +147,7 @@ After setup, click **Configure** on the integration to adjust:
 </details>
 
 <details>
-<summary><b>Binary Sensors (12+)</b> — click to expand</summary>
+<summary><b>Binary Sensors</b> — click to expand</summary>
 
 - Overheat Mode
 - Using Fallback Stratum
@@ -143,14 +162,14 @@ After setup, click **Configure** on the integration to adjust:
 <summary><b>Controls</b> — click to expand</summary>
 
 #### Number Entities
-- **Fan Speed** — slider (0–100 %)
-- **Frequency** — box (200–600 MHz)
-- **Core Voltage** — box (1000–1400 mV)
+- **Fan Speed** — manual target slider (0–100%; automatic fan control is not disabled)
+- **Frequency** — box (firmware-supported values; legacy 200–600 MHz)
+- **Core Voltage** — box (firmware-supported values; legacy 1000–1400 mV)
 
 #### Switches
 - Auto Fan Speed, Invert Fan Polarity
 - Flip Screen, Invert Screen, Auto Screen Off
-- **Mining** — pause/resume mining (available with AxeOS v2.14.0+; unavailable on NerdAxe and older firmware)
+- **Mining** — pause/resume mining (available when the firmware reports a supported `miningPaused` state, including AxeOS v2.14.0+)
 
 #### Button
 - **Restart** — reboot the miner
@@ -167,19 +186,22 @@ After setup, click **Configure** on the integration to adjust:
 
 ## Automation Examples
 
-### Restart on High Temperature
+### Notify on High Temperature
+
+Leave native thermal protections enabled. Do not automatically restart an overheating miner; investigate cooling first. Choose a temperature threshold appropriate for your specific miner.
 
 ```yaml
 automation:
-  - alias: "Restart Miner on Overheat"
+  - alias: "Notify on High Miner Temperature"
     trigger:
       - platform: numeric_state
         entity_id: sensor.bitaxe_gamma_chip_temperature
         above: 75
     action:
-      - action: button.press
-        target:
-          entity_id: button.bitaxe_gamma_restart
+      - action: notify.mobile_app
+        data:
+          title: "Miner temperature warning"
+          message: "Check miner cooling before continuing operation."
 ```
 
 ### Notify on Low Hashrate
@@ -200,7 +222,9 @@ automation:
           message: "BitAxe Gamma hashrate dropped to {{ states('sensor.bitaxe_gamma_current_hashrate') }} GH/s"
 ```
 
-### Adjust Fan Based on Temperature
+### Adjust Manual Fan Target Based on Temperature
+
+Use this only when deliberately operating with manual fan mode. The automation does not turn off automatic fan control or native thermal protection; replace entity IDs with those from your installation.
 
 ```yaml
 automation:
@@ -209,6 +233,10 @@ automation:
       - platform: numeric_state
         entity_id: sensor.bitaxe_gamma_chip_temperature
         above: 60
+    condition:
+      - condition: state
+        entity_id: switch.bitaxe_gamma_automatic_fan_speed
+        state: "off"
     action:
       - action: number.set_value
         target:
@@ -219,7 +247,7 @@ automation:
 
 ### Service Calls
 
-The services take the miner entity as a data field:
+The services take the miner entity as a data field. Frequency and core voltage examples are illustrative only; use values offered by your particular device, not arbitrary overclocking values.
 
 ```yaml
 # Restart miner
@@ -305,11 +333,11 @@ refresh_interval: 0
 
 See [CHANGELOG.md](CHANGELOG.md) for version history and changes.
 
-**Latest version (1.11.4):**
-- 🔧 Verified with Home Assistant 2024.11 and 2026.9
-- 🔧 Improved device-command error reporting and offline availability
-- ✅ Expanded automated test coverage and added a multi-version CI matrix
-- 🌍 Added translated entity names and modern Home Assistant entity descriptions
+**Latest release:** See the live [release listing](https://github.com/fgrfn/AxeOS-HA-Integration/releases). The development branch can contain unreleased changes.
+
+## Automated checks
+
+CI runs Ruff, pytest with coverage on Home Assistant 2024.11, 2026.9 and 2026.12.4, version consistency checks and security/secret scans. The regression tests use mocked API responses; device-specific compatibility and actual hardware controls still require testing with the relevant firmware.
 
 ---
 
@@ -326,7 +354,8 @@ This project is licensed under the [MIT License](LICENSE).
 - **BitAxe Project:** [BitMaker-hub/ESP-Miner](https://github.com/BitMaker-hub/ESP-Miner)
 - **NerdAxe Firmware:** [BitMaker-hub/ESP-Miner-NerdAxe](https://github.com/BitMaker-hub/ESP-Miner-NerdAxe)
 - **Home Assistant:** [home-assistant.io](https://www.home-assistant.io/)
-- **HACS:** [hacs.xyz](https://hacs.xyz/)
+- **Marketplace:** [Home Assistant Marketplace](https://www.home-assistant.io/integrations/marketplace/)
+- **Legacy HACS:** [hacs.xyz](https://hacs.xyz/)
 
 ---
 
